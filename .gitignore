@@ -1,0 +1,31 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+# .terraform.lock.hcl IS committed on purpose: it pins provider versions
+# so every machine resolves the same ones. HashiCorp recommends this.
+crash.log
+
+# Secrets / env
+.env
+kaggle.json
+*.pem
+credentials
+
+# Data - never commit the corpus
+data/
+*.csv
+*.parquet
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
