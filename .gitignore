@@ -14,8 +14,9 @@ kaggle.json
 *.pem
 credentials
 
-# Data - never commit the corpus
+# Data - never commit the corpus or any derived artifacts
 data/
+!data/.gitkeep
 *.csv
 *.parquet
 *.zip
@@ -24,6 +25,7 @@ data/
 __pycache__/
 *.py[cod]
 .venv/
+.venv-sm/
 venv/
 .ipynb_checkpoints/
 

@@ -1,0 +1,17 @@
+# sentence-transformers 2.7.0, not 3.x, on purpose.
+#
+# 3.x imports SentenceTransformerTrainer at package load, which pulls in
+# transformers.trainer, which requires a newer `accelerate` than the SageMaker
+# PyTorch container ships with. The result is an ImportError before any of our
+# code runs. We only call encode(), so the training stack is dead weight.
+# 2.7.0 has no trainer module and therefore no accelerate dependency chain.
+sentence-transformers==2.7.0
+transformers==4.44.2
+huggingface-hub==0.24.6
+
+# Pinned anyway as a second line of defence: if anything in the chain does
+# reach for accelerate, make sure it finds a version that has is_mlu_available.
+accelerate>=0.33.0
+
+pyarrow==16.1.0
+pandas==2.2.2

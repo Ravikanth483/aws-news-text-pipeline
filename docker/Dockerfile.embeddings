@@ -1,0 +1,50 @@
+# Custom EMR Serverless image with sentence-transformers for embedding generation.
+#
+# Why a custom image at all:
+#   EMR Serverless executors run a fixed runtime. sentence-transformers pulls in
+#   torch (~200 MB CPU-only, ~2.5 GB with CUDA) which is far too large to ship
+#   with --py-files or a venv archive. Baking it into the image is the supported
+#   path and means every executor starts with the dependency already present.
+#
+# --platform=linux/amd64 is required: EMR Serverless applications are X86_64,
+# and an Apple Silicon Mac would otherwise build an arm64 image that fails to
+# start with an exec format error.
+FROM --platform=linux/amd64 public.ecr.aws/emr-serverless/spark/emr-7.2.0:latest
+
+# The base image runs as 'hadoop'. Installing requires root; we switch back at
+# the end because EMR Serverless executes the image as hadoop.
+USER root
+
+# CPU-only torch. The default PyPI wheel bundles CUDA and is roughly 10x larger
+# for no benefit here - EMR Serverless gives us no GPUs.
+RUN pip3 install --no-cache-dir \
+      --index-url https://download.pytorch.org/whl/cpu \
+      torch
+
+RUN pip3 install --no-cache-dir \
+      "sentence-transformers==3.0.1" \
+      "transformers==4.44.2" \
+      "huggingface-hub==0.24.6"
+
+# Bake the model weights into the image.
+#
+# The alternative is downloading from HuggingFace at job start - but that means
+# every executor hits the network simultaneously, which is slow, adds a failure
+# mode outside our control, and makes job runtime depend on someone else's CDN.
+# all-MiniLM-L6-v2 is ~90 MB, so baking it in is cheap insurance.
+ENV HF_HOME=/opt/hf
+ENV SENTENCE_TRANSFORMERS_HOME=/opt/hf
+RUN mkdir -p /opt/hf && \
+    python3 -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')" && \
+    chmod -R a+rX /opt/hf
+
+# Fail the build here rather than discovering it in a job run 10 minutes in.
+RUN python3 -c "\
+from sentence_transformers import SentenceTransformer; \
+m = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2'); \
+v = m.encode(['smoke test']); \
+assert v.shape == (1, 384), v.shape; \
+print('image smoke test OK, dim =', v.shape[1])"
+
+# EMR Serverless runs the image as hadoop.
+USER hadoop:hadoop

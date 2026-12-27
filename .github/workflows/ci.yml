@@ -1,0 +1,60 @@
+name: CI
+
+# Static checks only - no AWS credentials, no deployment.
+# The point is to catch broken Terraform and broken Python before they reach
+# a reviewer, not to run the pipeline.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  terraform:
+    name: Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.0
+
+      - name: Format check
+        run: terraform -chdir=infra fmt -check -recursive
+
+      - name: Init (no backend)
+        run: terraform -chdir=infra init -backend=false
+
+      - name: Validate
+        run: terraform -chdir=infra validate
+
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Syntax check
+        run: |
+          python -m compileall -q src scripts
+
+      - name: Lint
+        run: |
+          pip install ruff
+          ruff check src scripts --select E9,F63,F7,F82
+
+  shell:
+    name: Shell
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ShellCheck
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y shellcheck
+          shellcheck -S warning scripts/*.sh
